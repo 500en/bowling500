@@ -159,8 +159,43 @@ const FONT_D = '"Yusei Magic","Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu 
 const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 const FRAMES = 3;
-const HOME = [];
-for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) HOME.push({ x: 200 + (i - row / 2) * 36, y: 150 + row * 30 });
+// Every rack contains ten pins. Layouts stay inside the lane with enough room
+// between pins for the ball to reach the group and make a realistic strike.
+const PIN_LAYOUTS = [
+  // Standard triangle: one pin nearest the player, four at the back.
+  [[4, 0], [3, 0], [2, 0], [1, 0]],
+  // Compact diamond.
+  [[2, 0], [3, 0], [3, 0], [2, 0]],
+  // Broad middle with narrower ends.
+  [[3, 0], [2, 0], [2, 0], [3, 0]],
+  // Two staggered rows, five pins each.
+  [[5, 0], [5, 0]],
+  // Five pairs, spread along the lane.
+  [[2, 0], [2, 0], [2, 0], [2, 0], [2, 0]],
+  // A balanced 3-4-3 formation.
+  [[3, 0], [4, 0], [3, 0]],
+  // A wider 4-2-4 formation.
+  [[4, 0], [2, 0], [4, 0]],
+  // Slightly offset 2-3-3-2 formation.
+  [[2, -7], [3, 5], [3, -5], [2, 7]]
+];
+let lastRackIndex = -1;
+function makeRackLayout() {
+  let index = Math.floor(Math.random() * PIN_LAYOUTS.length);
+  if (PIN_LAYOUTS.length > 1 && index === lastRackIndex) index = (index + 1 + Math.floor(Math.random() * (PIN_LAYOUTS.length - 1))) % PIN_LAYOUTS.length;
+  lastRackIndex = index;
+  const rows = PIN_LAYOUTS[index];
+  const points = [];
+  const rowGap = rows.length === 5 ? 25 : rows.length === 3 ? 38 : 30;
+  const yStart = rows.length === 5 ? 160 : rows.length === 3 ? 165 : 155;
+  rows.forEach(([count, shift], row) => {
+    const spacing = count >= 5 ? 30 : 34;
+    for (let i = 0; i < count; i++) {
+      points.push({ x: 200 + shift + (i - (count - 1) / 2) * spacing, y: yStart + row * rowGap });
+    }
+  });
+  return points;
+}
 
 /* ---------- elements ---------- */
 const $ = id => document.getElementById(id);
@@ -277,7 +312,8 @@ const G = {
 };
 
 function newRack() {
-  G.pins = HOME.map((h, i) => ({
+  const home = makeRackLayout();
+  G.pins = home.map((h, i) => ({
     id: i, hx: h.x, hy: h.y, x: h.x, y: h.y, vx: 0, vy: 0, r: PIN_R, m: 1,
     fallen: false, fallT: 0, dir: 1, tilt: 1.3, roll: 0, alpha: 1, appear: 0
   }));
@@ -527,9 +563,6 @@ function drawBG(c, s) {
   sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.3, 'rgba(255,255,255,.35)'); sheen.addColorStop(0.45, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = sheen; c.fillRect(LANE_L, PIT_Y, LANE_R - LANE_L, H - PIT_Y);
   c.fillStyle = 'rgba(61,58,69,.28)'; c.fillRect(LANE_L - 1.5, PIT_Y, 3, H - PIT_Y); c.fillRect(LANE_R - 1.5, PIT_Y, 3, H - PIT_Y);
-  // pin spots
-  c.fillStyle = 'rgba(190,160,60,.35)';
-  HOME.forEach(h => { c.beginPath(); c.ellipse(h.x, h.y + 1, 8, 3.2, 0, 0, Math.PI * 2); c.fill(); });
   // arrows
   c.fillStyle = '#e6d57b';
   for (let i = 0; i < 7; i++) {
